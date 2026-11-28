@@ -5,6 +5,8 @@
 \\ returns [N_1, ..., N_{p-1}], N_d = number of fields with Galois group C_p : C_d
 \\ (0 unless d | p-1).  solvcount(p, S, 1) certifies, without GRH, the p-parts that
 \\ are used (bnfcertify(,1) + p-saturation, sc_psat); cheaper than a full bnfcertify.
+\\ solvcount(p, S, flag, d) with d > 0 counts only N_d (the other entries are returned
+\\ as 0), skipping the cyclic fields K of other degrees.
 \\
 \\ A field F with group C_p : C_d <-> its Galois closure L, a cyclic degree p
 \\ extension of the cyclic field K = L^{C_p} of degree d, Galois over Q, with
@@ -64,16 +66,20 @@ sc_psat(bnf, p, maxprimes = 2000) =
   1;
 }
 
-solvcount(p, S, flag = 0) =
+solvcount(p, S, flag = 0, dw = 0) =
 {
   my(t0 = getabstime(), f, G, cyc, g0, steps, chis, groups, GM, cnt = vector(p - 1));
   S = Set(S);
+  \\ dw > 0: count only the fields with group C_p : C_dw (the other entries of cnt stay 0)
+  if(dw && (p - 1) % dw, return(cnt));
   if(#S == 0, return(cnt));
   f = prod(i = 1, #S, my(q = S[i]); q^if(q == p, 1, if(q == 2, 2 + valuation(p - 1, 2), 1 + valuation(p - 1, q))));
   G = znstar(f, 1); cyc = G.cyc; g0 = znprimroot(p);
   steps = vector(#cyc, i, (p - 1) / gcd(cyc[i], p - 1));
   groups = Map();
   forvec(a = vector(#cyc, i, [0, (p - 1) / steps[i] - 1]), my(e = vector(#cyc, i, a[i] * steps[i]), K0, H);
+    \\ chi has order (p-1)/gcd(e, p-1) = [K:Q]; skip it before any field K is built
+    if(dw && (p - 1) / gcd(concat(e, [p - 1])) != dw, next);
     K0 = matkerint(Mat(concat(e, [p - 1])));
     H = mathnf(matconcat([K0[1..#cyc, ], matdiagonal(cyc)]));
     if(mapisdefined(groups, H), my(l = mapget(groups, H)); listput(l, e); mapput(groups, H, l),
