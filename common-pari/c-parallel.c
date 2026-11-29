@@ -57,6 +57,10 @@ static void par_usage(const char *prog)
 #else
   printf("usage: %s [-a] [-jN] p1 p2 ...\n", prog);
 #endif
+  printf("Each p may be followed by splitting types, each optionally followed by\n"
+         "discriminant exponents joined with '_':  2ac  (cases a and c at 2),\n"
+         "2b8_9  (case b at 2, exponents 8 and 9 only).  Primes without types are\n"
+         "prompted for, or searched in all types with -a.\n");
   printf("  -a   search all splitting types (%s) at every prime, no prompts\n", ALL_TYPES);
 #if DEG>=5 && DEG<=7
   printf("  -s   only fields with square discriminant (even exponents only)\n");
@@ -121,7 +125,10 @@ void par_all_types(void)
 {
   long i;
   par_menu[0] = '\0';
-  for(i=0; i<totprimes; i++) { strcat(par_menu, ALL_TYPES); strcat(par_menu, "\n"); }
+  /* primes whose cases were given on the command line (e.g. 2b8_9) keep them */
+  for(i=0; i<totprimes; i++)
+    if(!arg_cases(i)[0]) { strcat(par_menu, ALL_TYPES); strcat(par_menu, "\n"); }
+  if(!par_menu[0]) return;
   menuin = fmemopen(par_menu, strlen(par_menu), "r");
   if(menuin == NULL) { perror("fmemopen"); exit(1); }
 }

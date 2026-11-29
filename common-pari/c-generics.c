@@ -208,12 +208,60 @@ intpow(long long base, long exp)
   return(result);
 }
 
+/* Cases given on the command line, one menu string per prime ("" = ask).
+   An argument is a prime, optionally followed by splitting types, each of
+   which may be followed by discriminant exponents joined with '_':
+     2ac      cases a and c at p = 2
+     2b8_9    case b at p = 2, only discriminant exponents 8 and 9
+     2a4b8_9  case a with exponent 4, case b with exponents 8 and 9
+   The string is stored in the form the interactive menu takes ("b8,9"). */
+#define ARGCASE_LEN 128
+static char argcases[15][ARGCASE_LEN];
+
+const char *arg_cases(int i)
+{
+  return (i >= 0 && i < 15) ? argcases[i] : "";
+}
+
+/* Check the case part of a command line argument and store it in out. */
+static void parse_argcases(const char *arg, const char *s, long p, char *out)
+{
+  int k = 0, inexp = 0;
+
+  if(*s && !isalpha((unsigned char) *s)) {
+    printf("Bad argument %s: after the prime give splitting types, e.g. %ldb or %ldb8_9\n",
+           arg, p, p);
+    exit(1);
+  }
+  for(; *s; s++) {
+    if(k >= ARGCASE_LEN - 1) {
+      printf("Argument %s is too long.\n", arg);
+      exit(1);
+    }
+    if(*s >= 'a' && *s <= 'z') { out[k++] = *s; inexp = 0; }
+    else if(isdigit((unsigned char) *s)) { out[k++] = *s; inexp = 1; }
+    else if((*s == '_' || *s == ',') && inexp && isdigit((unsigned char) s[1]))
+      out[k++] = ',';
+    else {
+      printf("Bad argument %s: use lower case splitting types, each optionally\n"
+             "followed by discriminant exponents joined with '_' (e.g. %ldb8_9).\n",
+             arg, p);
+      exit(1);
+    }
+  }
+  out[k] = '\0';
+  if(p > DEG && strpbrk(out, "0123456789"))
+    printf("Note: p = %ld is tame, so the discriminant exponents in %s are ignored.\n",
+           p, arg);
+}
+
 /* Loads plist with a list of desired primes, either from the command
 	 line, or by asking the user. */
 
 void getprimelist(int argc, char * argv[] )
 {
   int jj, ii;
+  char *end;
 
   /* The program name, without its directory, selects modes: ending in 'a' searches all
      cases, starting with 'a' keeps only square discriminants (also set by the option -s). */
@@ -229,7 +277,17 @@ void getprimelist(int argc, char * argv[] )
         printf("\nThis program handles at most 8 primes.\n\n");
         exit(1);
       }
-      plist[jj-1] = atoi(argv[ii]);
+      if(!isdigit((unsigned char) argv[ii][0])) {
+        printf("Bad argument %s: expected a prime, e.g. 2 or 2ac or 2b8_9\n", argv[ii]);
+        exit(1);
+      }
+      plist[jj-1] = strtol(argv[ii], &end, 10);
+      if(*end && plist[jj-1] == 0) {
+        printf("Bad argument %s: 0 (slop) takes no splitting types\n", argv[ii]);
+        exit(1);
+      }
+      if(plist[jj-1] != 0)
+        parse_argcases(argv[ii], end, plist[jj-1], argcases[jj-1]);
       if(!checkprime(plist[jj-1])) {
         if(plist[jj-1]==0) {
           jj--;
@@ -327,8 +385,15 @@ void getsearchcases()
     }
   } else { /* We are not doing all cases here */
     for(ii=0; ii<totprimes; ii++) {
+      FILE *savedin = menuin, *argin = NULL;
       printf("              For p = %1ld\n", plist[ii]);
-      spitsplittingmenu();
+      if(argcases[ii][0]) {   /* cases from the command line */
+        argin = fmemopen(argcases[ii], strlen(argcases[ii]), "r");
+        if(argin == NULL) { perror("fmemopen"); exit(1); }
+        menuin = argin;
+        printf("Cases from the command line: %s\n", argcases[ii]);
+      } else
+        spitsplittingmenu();
       while(!(isalpha(j=getc(MENUIN)) || j=='*'))
         if(j == EOF) {
           printf("\nEnd of input: no splitting types given for p = %ld (use -a for all).\n",
@@ -352,6 +417,7 @@ void getsearchcases()
           append_outfilename(outs);
 /*           casepointer[ii+1] = casepointer[ii]+maxp[ii]+1; */
         }
+      if(argin) { fclose(argin); menuin = savedin; }
     }
   }
   /* We are preparing for several types of splittings.  Now, each

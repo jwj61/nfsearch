@@ -190,6 +190,7 @@ void myinitprimes(void);
 int checkprime(long);
 long myreadint(void);
 void getprimelist(int, char * []);
+const char *arg_cases(int);
 void getsearchcases(void);
 void initmygens(void);
 void spitsplittingmenu(void);
