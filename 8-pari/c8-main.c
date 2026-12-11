@@ -11,7 +11,7 @@
         |A5| <= |A8| C(8,3) (S_{-1}/8)^3;
     - A7 = a_{n-1}: |A7| <= |A8| min(S_{-1}, sqrt(2 A6/A8 + S_{-2})).
   Local conditions come from the input files (or, for a tame pattern with
-  no file, from the discriminant exponent only), and the modular
+  no file, from the congruences mod p of tgen.c), and the modular
   discriminant filter is applied to every polynomial before the exact
   discriminant.
 */

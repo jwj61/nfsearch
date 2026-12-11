@@ -24,12 +24,16 @@
   pattern 2,1,...,1 it enumerates the double root a.
 
   The work per value of the free coefficients is p^(number of ramified
-  parts).  When that exceeds TGEN_MAXENUM (default 50; environment
-  variable of the same name), enumerating the residue classes costs more
-  than it saves, since the coefficient ranges are then smaller than p.
-  In that case no congruence is imposed on the loops, and instead the
-  modular filter (c-qfilter.c) requires p | disc(f), which holds for every
-  ramified pattern.
+  parts), but it is done only when the free coefficients change, and it is
+  a small part of the run (1-3% for c8 -a at p = 17..23; the modular filter
+  takes about 90%).  So the congruences are always imposed by default.
+
+  Optional fallback: if the environment variable TGEN_MAXENUM is set and
+  p^(number of ramified parts) exceeds it, no congruence is imposed on the
+  loops, and instead the modular filter (c-qfilter.c) requires p | disc(f),
+  which holds for every ramified pattern.  This enumerates every polynomial
+  in the bounds and is far slower in the cases measured (c8 -a 11: 0.1 s
+  with congruences, over 900 s with the old default TGEN_MAXENUM=50).
 */
 
 #define pp plist[pnum]
@@ -213,8 +217,8 @@ int tgen_init(long pnum, long which, long what) {
     }
     {
       const char *ev = getenv("TGEN_MAXENUM");
-      long lim = ev ? atol(ev) : 50;
-      tgen_filter[pnum] = (T->Rcount > lim);
+      /* no fallback unless TGEN_MAXENUM is set (see the comment at the top) */
+      tgen_filter[pnum] = (ev != NULL && *ev != '\0' && T->Rcount > atol(ev));
     }
     pdata[pnum][0][0] = DEG - (int) strlen(pat);   /* discriminant exponent */
     if(tgen_filter[pnum]) return 1;   /* no congruences on the loops */
