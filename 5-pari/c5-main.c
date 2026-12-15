@@ -40,7 +40,7 @@ int main(int argc, char * argv [])
   if(pall) par_all_types();
   getsearchcases();
 
-  verbosity = 3;
+  verbosity = 1;
   makeoutfilename(s, j_p);
 
   /* Make a little file which says what case we are currently doing */
