@@ -3,9 +3,8 @@
 \\
 \\ Usage:  read("solvable_prime_fields/claude/count.gp"); solvcount(p, S)   (p odd)
 \\ returns [N_1, ..., N_{p-1}], N_d = number of fields with Galois group C_p : C_d
-\\ (0 unless d | p-1).  solvcount(p, S, 1) certifies, without GRH, the p-parts that
-\\ are used (bnfcertify(,1) + p-saturation, sc_psat); cheaper than a full bnfcertify.
-\\ solvcount(p, S, flag, d) with d > 0 counts only N_d (the other entries are returned
+\\ (0 unless d | p-1).  GRH is assumed (the class groups are not certified).
+\\ solvcount(p, S, d) with d > 0 counts only N_d (the other entries are returned
 \\ as 0), skipping the cyclic fields K of other degrees.
 \\
 \\ A field F with group C_p : C_d <-> its Galois closure L, a cyclic degree p
@@ -32,41 +31,7 @@ sc_field(G, H, f) =
   bnrclassfield(bnr, mathnf(matconcat([M * H, matdiagonal(bnr.cyc)])), 2);
 }
 
-\\ residue at the degree-1 prime modP of x (nf element or famat); 0 if x is not a P-unit
-sc_psatred(nf, x, P, modP) =
-{
-  if(type(x) != "t_MAT", x = Mat([x, 1]));
-  for(i = 1, #x~, if(nfeltval(nf, x[i,1], P), return(0)));
-  prod(i = 1, #x~, nfmodpr(nf, x[i,1], modP)^x[i,2]);
-}
-\\ unconditional proof that the fundamental units, zeta (if p | w) and alpha_j with
-\\ (alpha_j) = g_j^{d_j} (p | d_j) are independent in K^*/K^*p: p-th power residue
-\\ characters at degree-1 primes q = 1 mod p.  Returns 0 if it gives up.
-sc_psat(bnf, p, maxprimes = 2000) =
-{
-  my(nf = bnf.nf, G = List(), U = bnfunits(bnf)[1], cyc = bnf.cyc, M = [;], q = 1, cnt = 0, n);
-  for(i = 1, #U - 1, listput(G, U[i]));
-  if(bnf.tu[1] % p == 0, listput(G, bnf.tu[2]));
-  for(j = 1, #cyc, if(cyc[j] % p == 0,
-    listput(G, bnfisprincipal(bnf, idealpow(nf, bnf.gen[j], cyc[j]), 4)[2])));
-  n = #G;
-  if(!n, return(1));
-  while(matrank(M) < n,
-    if(cnt++ > maxprimes, return(0));
-    q = nextprime(q + 1);
-    if(q % p != 1 || nf.disc % q == 0, next);
-    foreach(idealprimedec(nf, q), P,
-      if(P.f != 1, next);
-      my(modP = nfmodprinit(nf, P), zp, row = vector(n), ok = 1);
-      zp = ffprimroot(nfmodpr(nf, 1, modP))^((q - 1) / p);
-      for(i = 1, n, my(r = sc_psatred(nf, G[i], P, modP));
-        if(r == 0, ok = 0; break);
-        row[i] = fflog(r^((q - 1) / p), zp, p));
-      if(ok, M = matconcat([M; Mod(row, p)]))));
-  1;
-}
-
-solvcount(p, S, flag = 0, dw = 0) =
+solvcount(p, S, dw = 0) =
 {
   my(t0 = getabstime(), f, G, cyc, g0, steps, chis, groups, GM, cnt = vector(p - 1));
   S = Set(S);
@@ -94,11 +59,6 @@ solvcount(p, S, flag = 0, dw = 0) =
       fr = lift(Mod(Mod(1, ell) * y, Mod(1, ell) * polK)^ell);
       sigma = [s | s <- cj, Mod(1, ell) * s == fr]; if(#sigma != 1, error("Frobenius")); sigma = sigma[1]);
     bnf = bnfinit(polK, 1);
-    \\ GRH-free: the factor base generates Cl(K) (bnfcertify(,1), Zimmert bound) and the p-Selmer
-    \\ generators are independent mod p-th powers (sc_psat).  Then Cl(K) -> Cl_true and the unit
-    \\ index are of order prime to p, so Cl_m(K)/p (all that is used below) is correct.
-    if(flag && d > 1 && !bnfcertify(bnf, 1), error("bnfcertify(,1) failed for ", polK));
-    if(flag && d > 1 && !sc_psat(bnf, p), error("p-saturation failed for ", polK));
     \\ the modulus m, as a factorization matrix
     my(Pr = List(), Ex = List());
     for(i = 1, #S, my(q = S[i], dec = idealprimedec(bnf, q));

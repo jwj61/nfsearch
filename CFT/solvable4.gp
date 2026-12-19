@@ -13,14 +13,11 @@ read("count4.gp");
 \\ Every polynomial is verified (sv_verify): degree p, irreducible, nfdisc supported on S,
 \\ polredabs, pairwise distinct.  The polgalois check in sv_verify is disabled; d comes
 \\ from the construction.
-\\ solvfields(p, S, 2): certify Sel(M) for the auxiliary fields M (bnfcertify(,1) +
-\\ p-saturation of the T'-units); otherwise GRH is assumed there.  Timings of the stages
-\\ are printed and kept in the global SVTIME.
+\\ GRH is assumed (the class groups of the auxiliary fields M are not certified).
+\\ Timings of the stages are printed and kept in the global SVTIME.
 \\ Completeness: every call (p odd) compares the number found for each d with
-\\ solvcount(p, S) from count4.gp and raises an error on a mismatch.  With flag = 0 that
-\\ count is certified GRH-free (solvcount(p, S, 1)), so the list is complete
-\\ unconditionally although the Kummer side assumes GRH.  With any other flag the count is
-\\ not certified; with flag 2 the Kummer side is, so the list is still complete.
+\\ solvcount(p, S) from count4.gp (ray class groups, also under GRH) and raises an
+\\ error on a mismatch.
 \\
 \\ Theory (p odd).  A degree-p field F has solvable Galois group iff that group is
 \\ C_p : C_d <= AGL(1,p), d | p-1.  Let L be the Galois closure, K = L^{C_p} (cyclic of
@@ -184,33 +181,6 @@ sv_gamma(bnf, al, beta, sigma, k, w, Tint, LEh, Nn, b, p) =
     if(nfeltpow(bnf, g, p) == nfalgtobasis(bnf, beta), return(lift(g))));
   0;
 }
-\\ unconditional proof that gens (compact T'-units, + zeta if p | w) are independent in
-\\ M^*/M^*p, via p-th power residue characters at degree-1 primes outside T'.  Together with
-\\ bnfcertify(bnf, 1) this makes Sel(M) GRH-free.  Returns 0 if it gives up.
-sv_psatred(nf, x, P, modP) =
-{
-  if(type(x) != "t_MAT", x = Mat([x, 1]));
-  for(i = 1, #x~, if(nfeltval(nf, x[i,1], P), return(0)));
-  prod(i = 1, #x~, nfmodpr(nf, x[i,1], modP)^x[i,2]);
-}
-sv_psat(bnf, gens, Tp, p, maxprimes = 2000) =
-{
-  my(nf = bnf.nf, n = #gens, M = [;], q = 1, cnt = 0, Tq = Set(apply(P -> P.p, Tp)));
-  while(matrank(M) < n,
-    if(cnt++ > maxprimes, return(0));
-    q = nextprime(q + 1);
-    if(q % p != 1 || nf.disc % q == 0 || setsearch(Tq, q), next);
-    foreach(idealprimedec(nf, q), P,
-      if(P.f != 1, next);
-      my(modP = nfmodprinit(nf, P), zp, row = vector(n), ok = 1);
-      zp = ffprimroot(nfmodpr(nf, 1, modP))^((q - 1) / p);
-      for(i = 1, n, my(r = sv_psatred(nf, gens[i], P, modP));
-        if(r == 0, ok = 0; break);
-        row[i] = fflog(r^((q - 1) / p), zp, p));
-      if(ok, M = matconcat([M; Mod(row, p)]))));
-  1;
-}
-
 \\ the S-unit exponent coordinates (mod p) of z; torsion coordinate appended if tor
 sv_coord(bnf, U, rf, z, tor, p) =
 {
@@ -297,9 +267,6 @@ solvfields(p, S, flag = 0, d = 0) =
       if(#sigma != 1, error("Frobenius not identified for ", polM));
       sigma = sigma[1]);
     bnf = bnfinit(polM, 1);
-    \\ flag 2 (GRH-free): the factor base generates Cl(M) (Zimmert bound), so the true
-    \\ class group is a quotient of bnf.cyc; with the p-saturation test below this proves Sel(M)
-    if(bitand(flag, 2) && n > 1 && !bnfcertify(bnf, 1), error("bnfcertify(,1) failed for ", polM));
     tm[1] += getabstime() - tt; tt = getabstime();
     \\ T = primes above S u {p}; enlarge until the T'-class number is prime to p
     T = concat([idealprimedec(bnf, q) | q <- Sp]);
@@ -310,7 +277,6 @@ solvfields(p, S, flag = 0, d = 0) =
     tor = (bnf.tu[1] % p == 0);
     gens = vector(rf, j, U[1][j]);
     if(tor, gens = concat(gens, [nfalgtobasis(bnf, bnf.tu[2])]));
-    if(bitand(flag, 2) && n > 1 && #gens && !sv_psat(bnf, gens, Tp, p), error("T'-units not p-saturated for ", polM));
     my(r = rf + tor, LEh, LEprec = 100, Tint, nfL, VT, lN, ra, perA, perT);
     \\ log-embeddings of the generators (one high-precision computation per M, reused for
     \\ every alpha); the log vectors LV: log|g|_v (complex places doubled), v_P(g) log N(P)
@@ -427,7 +393,7 @@ solvfields(p, S, flag = 0, d = 0) =
   printf("  [bnfinit M %.2f, S-units %.2f, eigenspaces %.2f, alpha %.2f, charpoly %.2f, polred %.2f]\n", tm[1]/1000., tm[2]/1000., tm[3]/1000., tm[4]/1000., tm[5]/1000., tm[6]/1000.);
   if(bitand(flag, 1), sv_verify(res, p, S));
   sv_verify(res,p,S);
-  cnts=solvcount(p,S,flag==0);
+  cnts=solvcount(p,S);
   cnts2=[];
   for(j=1,#cnts,if(cnts[j]>0 && (!d || j==d),cnts2=concat(cnts2,[[j,cnts[j]]])));
   cntsfound=vecsort(mult(apply(z->z[2],res)),[1]);
@@ -457,21 +423,19 @@ default(realprecision,100);
 onep(d,N,fl)={
   my(L=[]);
   forprime(pp=2,N,L=concat(L,solvfields(d,[pp],fl)));
-  grh=if(fl==0, "", "grh");
-  write(Str("Onepd", d,"B",N,grh),L);
+  write(Str("Onepd", d,"B",N),L);
   return(#L);
 }
 
-onec(d,N,fl)={
-  forprime(pp=2,N,solvcount(d,[pp],fl));
+onec(d,N)={
+  forprime(pp=2,N,solvcount(d,[pp]));
   return(1);
 }
 
 twop(d,N,fl)={
   my(L=[]);
   forprime(pp=2,N,forprime(k=pp+1,N,L=concat(L,solvfields(d,[pp,k],fl))));
-  grh=if(fl==0, "", "grh");
-  write(Str("Twopd", d,"B",N,grh),L);
+  write(Str("Twopd", d,"B",N),L);
   return(#L);
 }
 
@@ -481,21 +445,20 @@ threep(d,N,fl)={
     forprime(k=pp+1,N,
       forprime(ll=k+1,N,
         L=concat(L,solvfields(d,[pp,k,ll],fl)))));
-  grh=if(fl==0, "", "grh");
-  write(Str("Threepd", d,"B",N,grh),L);
+  write(Str("Threepd", d,"B",N),L);
   return(#L);
 }
 
-twoc(d,N,fl)={
-  forprime(pp=2,N,forprime(k=pp+1,N,solvcount(d,[pp,k],fl)));
+twoc(d,N)={
+  forprime(pp=2,N,forprime(k=pp+1,N,solvcount(d,[pp,k])));
   return(1);
 }
 
-threec(d,N,fl)={
+threec(d,N)={
   forprime(pp=2,N,
     forprime(k=pp+1,N,
       forprime(ll=k+1,N,
-        solvcount(d,[pp,k,ll],fl))));
+        solvcount(d,[pp,k,ll]))));
   return(1);
 }
 

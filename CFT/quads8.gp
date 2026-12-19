@@ -10,41 +10,6 @@ ramps(f)=return(nfdiscfactors(f)[2][,1]~);
 /* Shorthand */
 q(pol) = return(newlars(ramps(pol),pol));
 
-/* GRH-free certification of what degree-ell class field theory uses: Cl(K)/ell and E/ell.
-   bnfcertify(bnf,1) proves that the factor base generates Cl(K); ql_psat proves that the
-   fundamental units, zeta (if ell | w) and alpha_j with (alpha_j) = g_j^{d_j} (ell | d_j) are
-   independent mod ell-th powers (ell-th power residue characters at degree-1 primes).  See
-   grhfree_count.tex, Lemmas 5-8. */
-ql_psatred(nf, x, P, modP) =
-{
-  if(type(x) != "t_MAT", x = Mat([x, 1]));
-  for(i = 1, #x~, if(nfeltval(nf, x[i,1], P), return(0)));
-  prod(i = 1, #x~, nfmodpr(nf, x[i,1], modP)^x[i,2]);
-}
-ql_psat(bnf, p, maxprimes = 2000) =
-{
-  my(nf = bnf.nf, G = List(), U = bnfunits(bnf)[1], cyc = bnf.cyc, M = [;], q = 1, cnt = 0, n);
-  for(i = 1, #U - 1, listput(G, U[i]));
-  if(bnf.tu[1] % p == 0, listput(G, bnf.tu[2]));
-  for(j = 1, #cyc, if(cyc[j] % p == 0,
-    listput(G, bnfisprincipal(bnf, idealpow(nf, bnf.gen[j], cyc[j]), 4)[2])));
-  n = #G;
-  if(!n, return(1));
-  while(matrank(M) < n,
-    if(cnt++ > maxprimes, return(0));
-    q = nextprime(q + 1);
-    if(q % p != 1 || nf.disc % q == 0, next);
-    foreach(idealprimedec(nf, q), P,
-      if(P.f != 1, next);
-      my(modP = nfmodprinit(nf, P), zp, row = vector(n), ok = 1);
-      zp = ffprimroot(nfmodpr(nf, 1, modP))^((q - 1) / p);
-      for(i = 1, n, my(r = ql_psatred(nf, G[i], P, modP));
-        if(r == 0, ok = 0; break);
-        row[i] = fflog(r^((q - 1) / p), zp, p));
-      if(ok, M = matconcat([M; Mod(row, p)]))));
-  1;
-}
-
 /* Cyclic degree-ell extensions L of K = Q[x]/(pol) unramified outside S.
    S: rational primes and/or prime ideals of K (from nfinit(subst(pol,x,y))).
    arch: real places allowed to ramify ([-1]: all of them when ell = 2, none otherwise).
@@ -54,15 +19,13 @@ ql_psat(bnf, p, maxprimes = 2000) =
              conjugates under Aut(K) are listed separately.
    wram > 0: only extensions whose conductor has exponent exactly wram at every prime of K
              above ell that is in S (wild part fixed; nothing else is restricted).
-   Raises an error unless Cl(K)/ell and E/ell are certified without GRH. */
+   GRH is assumed (bnfinit is trusted; Cl(K) and the units are not certified). */
 newlars(S, pol, ell=2, arch=[-1], flag=0, wram=0) =
 {
   my(maxB, bnf, bnr, sgl, maxe, np, ans, wP = List());
 
   bnf = bnfinit(subst(pol,x,y),1);
   S = subst(S,x,y);
-  if(bnfcertify(bnf, 1) != 1, error("bnfcertify(bnf,1) failed"));
-  if(!ql_psat(bnf, ell), error("ell-saturation of the units failed"));
   maxB = 1;
   for(k=1,#S,
     my(ipd = if(type(S[k])=="t_INT", idealprimedec(bnf, S[k]), [S[k]]));
@@ -145,7 +108,6 @@ lifts(pol, B)=
 {
   local(np,bnf,res, condl,arch,sgl,bnr,rnf,spot=0);
   bnf=bnfinit(subst(pol,x,y),1);
-  if(bnfcertify(bnf) == 0, return(1/0));
   res=List();
   condl=condlist(bnf, B);
   print("Got cond list of length ", length(condl));

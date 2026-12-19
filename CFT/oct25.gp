@@ -1,9 +1,8 @@
 \\ oct25.gp -- all octic fields F with Galois group 8T25 = 2^3:7 = AGL(1,8) (order 56)
-\\ unramified outside a finite set S of primes, with a GRH-free proof of completeness.
+\\ unramified outside a finite set S of primes.  GRH is assumed (bnfinit is trusted).
 \\
-\\   oct25(S)        list of polredabs polynomials, complete without GRH (default)
-\\   oct25(S, 0)     same, but trust bnfinit (GRH) -- faster
-\\   oct25count(S)   just the (certified) number of fields, without constructing them
+\\   oct25(S)        list of polredabs polynomials
+\\   oct25count(S)   just the number of fields, without constructing them
 \\
 \\ Method.  Let L be the Galois closure of F, G = Gal(L/Q) = V:C7, V = F_2^3 with C7
 \\ acting irreducibly.  Then K = L^V is a cyclic septic field and L/K is a (C2)^3
@@ -20,13 +19,11 @@
 \\
 \\ * K: conductor divides f0 = 49^[7 in S] * prod_{q in S, q = 1 mod 7} q (Kronecker-Weber
 \\   + the conductor bound of Lemma 3 of grhfree_count.tex): unconditional.
-\\ * Cl_m(K)/2 with its sigma-action: unconditional once bnfcertify(bnf,1) holds and
-\\   the units, -1 and the alpha_j ((alpha_j) = g_j^{d_j}, d_j even) are independent in
-\\   K^*/K^*2 (quadratic residue characters) -- Lemmas 5-8 of grhfree_count.tex with p = 2.
+\\ * Cl_m(K)/2 with its sigma-action: from bnfinit, under GRH.
 \\ * Cl_m/2 = M_1 + M_f + M_g (f, g the two irreducible cubics over F_2, 7 odd so
 \\   semisimple); M_f = S_f^k and the quotients = S_f are counted by (8^k - 1)/7.
 \\ Every returned F is checked (polgalois = 8T25, disc supported on S, pairwise
-\\ non-isomorphic) and their number equals the certified count, so the list is complete.
+\\ non-isomorphic) and their number equals the count, so the list is complete (under GRH).
 \\
 \\ Construction of F from H: bnrclassfield gives L = K(sqrt a1, sqrt a2, sqrt a3).  Any
 \\ lift s of sigma to L has order 7 (the norm 1+sigma+..+sigma^6 kills V), so
@@ -54,45 +51,12 @@ oc_septics(S) =
   Vec(L);
 }
 
-\\ ---------- certification (p = 2) ----------
-oc_red(nf, x, P, modP) =
-{
-  if(type(x) != "t_MAT", x = Mat([x, 1]));
-  for(i = 1, #x~, if(nfeltval(nf, x[i,1], P), return(0)));
-  prod(i = 1, #x~, nfmodpr(nf, x[i,1], modP)^x[i,2]);
-}
-\\ proves the fundamental units, -1 and the alpha_j (d_j even) independent in K^*/K^*2,
-\\ using quadratic residue characters at primes P of odd norm.  0 = gave up.
-oc_psat2(bnf, maxprimes = 3000) =
-{
-  my(nf = bnf.nf, G = List(), U = bnfunits(bnf)[1], cyc = bnf.cyc, M = [;], q = 2, cnt = 0, n);
-  for(i = 1, #U - 1, listput(G, U[i]));
-  listput(G, bnf.tu[2]);                                   \\ w = 2 always here (K real)
-  for(j = 1, #cyc, if(cyc[j] % 2 == 0,
-    listput(G, bnfisprincipal(bnf, idealpow(nf, bnf.gen[j], cyc[j]), 4)[2])));
-  n = #G;
-  while(matrank(M) < n,
-    if(cnt++ > maxprimes, return(0));
-    q = nextprime(q + 1);
-    if(nf.disc % q == 0, next);
-    foreach(idealprimedec(nf, q), P,
-      my(modP = nfmodprinit(nf, P), N = q^P[4], row = vector(n), ok = 1);
-      for(i = 1, n, my(r = oc_red(nf, G[i], P, modP));
-        if(r == 0, ok = 0; break);
-        row[i] = (r^((N - 1) / 2) != 1));
-      if(ok, M = matconcat([M; Mod(row, 2)]))));
-  1;
-}
-
 \\ ---------- the ray class group of K and its sigma-action mod 2 ----------
 \\ returns [bnr, sigma (as polmod), A2 = action on Cl_m/2 (columns), even indices]
-oc_ray(Kpol, S, cert) =
+oc_ray(Kpol, S) =
 {
   my(bnf = bnfinit(Kpol, 1), nf, m = 1, bnr, sig, A, ev);
   nf = bnf.nf;
-  if(cert,
-    if(!bnfcertify(bnf, 1), error("bnfcertify(,1) failed for ", Kpol));
-    if(!oc_psat2(bnf), error("2-saturation not proved for ", Kpol)));
   foreach(S, q, foreach(idealprimedec(nf, q), P,
     m = idealmul(nf, m, idealpow(nf, P, if(q == 2, 2 * P[3] + 1, 1)))));
   bnr = bnrinit(bnf, [m, vector(7, i, 1)], 1);
@@ -192,26 +156,26 @@ oc_verify(F, S) =
 }
 
 \\ ---------- main ----------
-oct25count(S, cert = 1) =
+oct25count(S) =
 {
   my(cnt = 0);
   S = Set(S);
-  foreach(oc_septics(S), Kp, my(R = oc_ray(Kp, S, cert)); cnt += oc_subgroups(R[1], R[3], R[4], 1));
+  foreach(oc_septics(S), Kp, my(R = oc_ray(Kp, S)); cnt += oc_subgroups(R[1], R[3], R[4], 1));
   cnt;
 }
-oct25(S, cert = 1) =
+oct25(S) =
 {
   my(t0 = getabstime(), ans = List(), cnt = 0, Ks);
   S = Set(S);
   Ks = oc_septics(S);
   foreach(Ks, Kp,
-    my(R = oc_ray(Kp, S, cert), Hs = oc_subgroups(R[1], R[3], R[4], 0));
+    my(R = oc_ray(Kp, S), Hs = oc_subgroups(R[1], R[3], R[4], 0));
     cnt += #Hs;
     foreach(Hs, H, listput(ans, oc_octic(R[1], H, R[2]))));
   ans = Set(ans);
   foreach(ans, F, oc_verify(F, S));
   if(#ans != cnt, error("count mismatch: ", #ans, " fields, expected ", cnt));
-  printf("oct25(%s): %d cyclic septic K, %d fields (%s, %d ms)\n", S, #Ks, #ans,
-    if(cert, "GRH-free", "GRH"), getabstime() - t0);
+  printf("oct25(%s): %d cyclic septic K, %d fields (%d ms)\n", S, #Ks, #ans,
+    getabstime() - t0);
   ans;
 }
